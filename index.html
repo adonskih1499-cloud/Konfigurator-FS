@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Конфигуратор FACHMANN STSTEMS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cormorant Garamond & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Three.js r128, OrbitControls, GLTFLoader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #111922;
+            --text-light: #f2ece3;
+            --text-muted: #b0a79b;
+            --accent-red: #c94132;
+            --accent-warm: #ffcb88;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text-light);
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+        }
+
+        .font-serif-luxury {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        /* Floating circular "+" hotspot pins */
+        .hotspot-pin {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: opacity 0.25s ease;
+            will-change: transform, opacity;
+        }
+
+        .pin-bubble {
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            background: rgba(255, 252, 246, 0.94);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 12px rgba(255, 203, 136, 0.35);
+            border: 1.5px solid rgba(255, 224, 178, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+        }
+
+        .pin-bubble::after {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 203, 136, 0.0);
+            transition: all 0.25s ease;
+        }
+
+        .pin-icon {
+            color: #1f1b18;
+            font-size: 18px;
+            font-weight: 400;
+            line-height: 1;
+            transition: transform 0.25s ease, color 0.25s ease;
+        }
+
+        .hotspot-pin:hover .pin-bubble {
+            transform: scale(1.16);
+            background: #ffffff;
+            border-color: var(--accent-warm);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 203, 136, 0.55);
+        }
+
+        .hotspot-pin.is-primary .pin-bubble {
+            background: var(--accent-red);
+            border-color: #ff9c8f;
+            box-shadow: 0 6px 20px rgba(201, 65, 50, 0.5);
+        }
+
+        .hotspot-pin.is-primary .pin-icon {
+            color: #ffffff;
+        }
+
+        .hotspot-pin.active .pin-bubble {
+            background: #ffcb88;
+            border-color: #fff2db;
+            transform: scale(1.2);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 203, 136, 0.65);
+        }
+
+        .hotspot-pin.active .pin-bubble::after {
+            border-color: rgba(255, 203, 136, 0.65);
+            inset: -6px;
+        }
+
+        .hotspot-pin.active .pin-icon {
+            color: #1a1510;
+            transform: rotate(45deg);
+        }
+
+        .pin-tooltip {
+            position: absolute;
+            bottom: 44px;
+            left: 50%;
+            transform: translateX(-50%) translateY(4px);
+            background: rgba(17, 25, 34, 0.92);
+            color: #f2ece3;
+            border: 1px solid rgba(255, 203, 136, 0.25);
+            padding: 5px 10px;
+            border-radius: 7px;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+
+        .hotspot-pin:hover .pin-tooltip {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .hotspot-pin.active .pin-tooltip {
+            opacity: 0;
+        }
+
+        /* Dark glassmorphic architectural panels */
+        .luxury-panel {
+            background: rgba(17, 25, 34, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 203, 136, 0.18);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 203, 136, 0.28);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Floating HTML Hotspot Pins Layer -->
+    <div id="hotspots-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Runtime Error Overlay -->
+    <div id="error-banner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2.5 rounded-xl bg-red-950/90 border border-red-400/50 text-red-100 text-xs shadow-xl"></div>
+
+    <!-- Minimalist Top Header -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-8 py-4 flex items-center justify-between pointer-events-none">
+        <!-- Left Controls: Menu & Objects -->
+        <div class="flex items-center gap-4 sm:gap-6 pointer-events-auto">
+            <button id="btn-menu" class="flex items-center gap-2 text-[11px] tracking-[0.14em] uppercase text-[#f2ece3] hover:text-[#ffcb88] transition-colors">
+                <span class="flex flex-col gap-[4px] w-5">
+                    <span class="block h-[1.5px] bg-current w-full"></span>
+                    <span class="block h-[1.5px] bg-current w-full"></span>
+                </span>
+                <span class="hidden sm:inline font-medium">Меню</span>
+            </button>
+
+            <button id="btn-objects" class="flex items-center gap-1.5 text-[11px] tracking-[0.14em] uppercase text-[#f2ece3] hover:text-[#ffcb88] transition-colors">
+                <svg class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="1.6" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                </svg>
+                <span class="font-medium">Объекты</span>
+            </button>
+        </div>
+
+        <!-- Center Brand Title -->
+        <div class="pointer-events-auto absolute left-1/2 -translate-x-1/2 text-center">
+            <a href="#" id="logo-reset" class="font-serif-luxury text-lg sm:text-2xl lg:text-[27px] font-medium tracking-[0.03em] text-[#f2ece3] hover:text-[#ffcb88] transition-colors whitespace-nowrap block leading-none">
+                Конфигуратор FACHMANN SYSTEMS
+            </a>
+        </div>
+
+        <!-- Right Reset Button -->
+        <div class="flex items-center pointer-events-auto">
+            <button id="btn-reset-top" class="text-[10px] sm:text-[11px] tracking-[0.14em] uppercase px-3 sm:px-4 py-2 rounded-full border border-[#ffcb88]/35 bg-[#111922]/75 backdrop-blur-sm text-[#f2ece3] hover:bg-[#ffcb88] hover:text-[#111922] hover:border-[#ffcb88] transition-all">
+                Сброс вида
+            </button>
+        </div>
+    </header>
+
+ <!-- Subtle GLB Loading Status Pill -->
+<div id="glb-status" class="hidden fixed top-16 sm:top-[68px] left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111922]/82 backdrop-blur-sm border border-[#ffcb88]/20 text-[11px] text-[#e6dfd4] shadow-md transition-all duration-300">
+    <span id="glb-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+    <span id="glb-status-text">Загрузка 3D-моделей 33SLDASM.glb, 55.glb и FS.3300...</span>
+</div>
+
+    <!-- Objects Quick-Jump Dropdown -->
+    <aside id="objects-dropdown" class="fixed top-16 left-4 sm:left-8 z-30 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] luxury-panel rounded-2xl p-4 hidden opacity-0 -translate-y-2 transition-all duration-200 flex flex-col">
+        <div class="flex items-center justify-between pb-3 mb-2 border-b border-white/10">
+            <span class="text-[11px] tracking-[0.14em] uppercase text-[#b0a79b]">Узлы на кровле</span>
+            <button id="close-objects" class="text-[#b0a79b] hover:text-[#f2ece3] p-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div id="objects-list" class="overflow-y-auto custom-scroll flex flex-col gap-1 pr-1"></div>
+    </aside>
+
+    <!-- Slide-Out Menu Drawer -->
+    <div id="menu-drawer" class="fixed inset-0 z-40 hidden">
+        <div id="menu-backdrop" class="absolute inset-0 bg-black/55 backdrop-blur-[2px] opacity-0 transition-opacity duration-300"></div>
+        <div id="menu-content" class="absolute top-0 left-0 bottom-0 w-80 max-w-[85vw] luxury-panel p-7 flex flex-col justify-between -translate-x-full transition-transform duration-300">
+            <div>
+                <div class="flex items-center justify-between mb-8">
+                    <span class="font-serif-luxury text-2xl font-medium text-[#f2ece3]">Fachamann Systems</span>
+                    <button id="close-menu" class="p-2 -mr-2 text-[#b0a79b] hover:text-[#f2ece3]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+           <nav class="flex flex-col gap-4 text-[13px] tracking-[0.06em] uppercase text-[#f2ece3]">
+    <button type="button" class="text-left hover:text-[#ffcb88] transition-colors" onclick="focusNode('frame-55')">Рама кровельная</button>
+    <button type="button" class="text-left hover:text-[#ffcb88] transition-colors" onclick="focusNode('chiller-frame')">Мостик переходной</button>
+    <button type="button" class="text-left hover:text-[#ffcb88] transition-colors" onclick="focusNode('duct-bridge')">Пешеходные дорожки для кровли</button>
+    <button type="button" class="text-left hover:text-[#ffcb88] transition-colors" onclick="focusNode('cable-trays')">Н-образная стойка</button>
+    <button type="button" class="text-left hover:text-[#ffcb88] transition-colors" onclick="focusNode('solar-panel')">Рама под солнечную панель</button>
+    <div class="h-px bg-white/10 my-1"></div>
+    <button type="button" class="text-left text-[#b0a79b] hover:text-[#f2ece3] transition-colors" onclick="resetCamera()">Общий обзор кровли</button>
+</nav>
+            </div>
+            <div class="pt-5 border-t border-white/10 text-xs text-[#b0a79b] leading-relaxed">
+                <p class="font-medium text-[#f2ece3] mb-1.5">Управление 3D-макетом</p>
+                <p>• ЛКМ / палец — вращение камеры</p>
+                <p>• Колесо / щипок — приближение</p>
+                <p>• ПКМ — сдвиг сцены</p>
+                <p>• Клик по «+» — описание узла</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Node Description Card (Right Bottom) -->
+    <div id="info-card" class="fixed right-4 sm:right-8 bottom-4 sm:bottom-8 z-30 w-[calc(100%-2rem)] sm:w-[360px] luxury-panel rounded-2xl p-5 sm:p-6 hidden opacity-0 translate-y-4 transition-all duration-300">
+        <div class="absolute -left-px top-7 bottom-7 w-[3px] rounded-full bg-[#ffcb88]"></div>
+
+        <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span id="card-category" class="text-[10px] tracking-[0.12em] uppercase px-2 py-0.5 rounded-full bg-white/10 text-[#e6dfd4]"></span>
+                    <span id="card-spec" class="text-[11px] font-medium text-[#ffcb88]"></span>
+                </div>
+                <h2 id="card-title" class="font-serif-luxury text-2xl sm:text-[26px] leading-tight text-[#f2ece3]"></h2>
+            </div>
+            <button id="card-close" aria-label="Закрыть" class="p-1.5 rounded-full text-[#b0a79b] hover:bg-white/10 hover:text-[#f2ece3] transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <p id="card-description" class="text-[13px] leading-relaxed text-[#dfd8cd] mb-4"></p>
+        <div id="card-action-wrap" class="mb-5"></div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-white/10">
+            <button id="card-prev" class="flex items-center gap-1.5 text-[11px] tracking-[0.12em] uppercase text-[#b0a79b] hover:text-[#f2ece3] transition-colors py-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Назад</span>
+            </button>
+            <span id="card-counter" class="text-[11px] text-[#b0a79b] tabular-nums">1 / 6</span>
+            <button id="card-next" class="flex items-center gap-1.5 text-[11px] tracking-[0.12em] uppercase text-[#b0a79b] hover:text-[#f2ece3] transition-colors py-1">
+                <span>Далее</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Bottom-Left Compass & Zoom Controls -->
+    <div class="fixed bottom-4 sm:bottom-8 left-4 sm:left-8 z-20 flex items-end gap-3 pointer-events-auto">
+        <button id="btn-compass" title="Сбросить ракурс" class="w-11 h-11 rounded-full luxury-panel flex items-center justify-center hover:bg-white/10 transition-colors">
+            <svg id="compass-needle" class="w-5 h-5 transition-transform duration-75" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9.5" stroke="rgba(255,203,136,0.45)" stroke-width="1"/>
+                <path d="M12 4.5L14.2 12H9.8L12 4.5Z" fill="#c94132"/>
+                <path d="M12 19.5L14.2 12H9.8L12 19.5Z" fill="#d6cfc4"/>
+            </svg>
+        </button>
+
+        <div class="flex flex-col rounded-full luxury-panel overflow-hidden">
+            <button id="btn-zoom-in" title="Приблизить" class="w-9 h-9 flex items-center justify-center text-[#f2ece3] hover:bg-white/10 transition-colors text-base border-b border-white/10">+</button>
+            <button id="btn-zoom-out" title="Отдалить" class="w-9 h-9 flex items-center justify-center text-[#f2ece3] hover:bg-white/10 transition-colors text-base">−</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ------------------------------------------------------------
+            // Error Diagnostics Banner
+            // ------------------------------------------------------------
+            function showError(msg) {
+                var banner = document.getElementById('error-banner');
+                if (!banner) return;
+                banner.textContent = 'Ошибка 3D-сцены: ' + msg;
+                banner.classList.remove('hidden');
+            }
+            window.addEventListener('error', function (e) {
+                if (e && e.message) showError(e.message);
+            });
+            window.addEventListener('unhandledrejection', function (e) {
+                if (e && e.reason) showError(String(e.reason));
+            });
+
+            // ------------------------------------------------------------
+            // Configuration & Constants
+            // ------------------------------------------------------------
+            var GLB_55_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/55.glb';
+            var GLB_TRAY_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/33SLDASM.glb';
+            var GLB_CHILLER_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/FM.6405.257.001_%D0%9C%D0%BE%D1%81%D1%82%D0%B8%D0%BA_%D0%BF%D0%B5%D1%80%D0%B5%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B9.glb';
+            var GLB_DUCT_BRIDGE_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/FS.3300.0410.082_%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BA%D0%B0_-_4-800x2000%20(1).glb';
+            var GLB_SOLAR_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/%D0%A1%D0%BE%D0%BB%D0%BD%D0%B5%D1%87%D0%BD%D0%B0%D1%8F_%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D1%8C.glb';
+            var ROOF_Y = 12.0;
+
+            var NODES = [
+    {
+        id: 'cable-trays',
+        title: 'Н-образная стойка',
+        category: '',
+        spec: '',
+        hideMeta: true,
+        description: 'Конфигуратор Н-образной стойки для кровельных воздуховодов и трасс фреонопровода',
+        pageUrl: 'https://adonskih1499-cloud.github.io/Stoika_FS_H/',
+        pos: new THREE.Vector3(-2.0, ROOF_Y + 1.8, 8.1),
+        camOffset: new THREE.Vector3(9.5, 6.5, 11.0),
+        primary: true
+    },
+    {
+        id: 'frame-55',
+        title: 'Рама кровельная',
+        category: '',
+        spec: '',
+        hideMeta: true,
+        description: 'Конфигуратор кровельной рамы для различных типов конструкций',
+        pos: new THREE.Vector3(8.8, ROOF_Y + 2.6, 2.0),
+        camOffset: new THREE.Vector3(9.5, 6.8, 11.0)
+    },
+    {
+        id: 'chiller-frame',
+        title: 'Мостик переходной',
+        category: '',
+        spec: '',
+        hideMeta: true,
+        description: 'Конфигуратор кровельного мостика',
+        pos: new THREE.Vector3(-9.0, ROOF_Y + 3.2, -3.2),
+        camOffset: new THREE.Vector3(11.5, 8.5, 13.5)
+    },
+    {
+        id: 'duct-bridge',
+        title: 'Пешеходные дорожки для кровли',
+        category: '',
+        spec: '',
+        hideMeta: true,
+        description: 'Конфигуратор переходов кровельных',
+        pos: new THREE.Vector3(1.4, ROOF_Y + 2.8, -2.5),
+        camOffset: new THREE.Vector3(10.5, 7.5, 12.0)
+    },
+    {
+        id: 'solar-panel',
+        title: 'Рама под солнечную панель',
+        category: '',
+        spec: '',
+        hideMeta: true,
+        description: 'Конфигуратор рамы под солнечную панель',
+        pos: new THREE.Vector3(7.4, ROOF_Y + 2.4, -8.6),
+        camOffset: new THREE.Vector3(9.5, 6.8, 10.5)
+    }
+];
+
+            var DEFAULT_CAM_POS = new THREE.Vector3(28, ROOF_Y + 22, 32);
+            var DEFAULT_TARGET = new THREE.Vector3(-0.5, ROOF_Y + 1.0, 0.5);
+
+            var scene, camera, renderer, controls;
+            var activeId = null;
+            var hotspotElements = [];
+            var cameraAnim = null;
+            var projVec = new THREE.Vector3();
+
+            // Shared materials
+            var matGalv, matGalvDark, matRedPad, matRoofMembrane, matMetalLight, matDuct;
+
+            // GLB loading status tracking
+            var glbStates = {
+                tray: 'loading',
+                frame55: 'loading',
+                chiller: 'loading',
+                ductBridge: 'loading',
+                solar: 'loading'
+            };
+
+            var seed = 1735;
+            function rand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            // ------------------------------------------------------------
+            // Status Pill Helper
+            // ------------------------------------------------------------
+            function updateCombinedGlbStatus() {
+                var dot = document.getElementById('glb-status-dot');
+                var label = document.getElementById('glb-status-text');
+                var pill = document.getElementById('glb-status');
+                if (!dot || !label) return;
+
+                var mText = glbStates.tray === 'ok' ? '33SLDASM ✓' : (glbStates.tray === 'fallback' ? '33SLDASM (резерв)' : '33SLDASM…');
+                var fText = glbStates.frame55 === 'ok' ? '55 ✓' : (glbStates.frame55 === 'fallback' ? '55 (резерв)' : '55…');
+                var cText = glbStates.chiller === 'ok' ? 'FM.6405 ✓' : (glbStates.chiller === 'fallback' ? 'FM.6405 (резерв)' : 'FM.6405…');
+                var dText = glbStates.ductBridge === 'ok' ? 'Трасса/мостик ✓' : (glbStates.ductBridge === 'fallback' ? 'Трасса/мостик (резерв)' : 'Трасса/мостик…');
+                var sText = glbStates.solar === 'ok' ? 'Солнечная ✓' : (glbStates.solar === 'fallback' ? 'Солнечная (резерв)' : 'Солнечная…');
+                label.textContent = mText + '  |  ' + fText + '  |  ' + cText + '  |  ' + dText + '  |  ' + sText;
+
+                var anyLoading = glbStates.tray === 'loading' || glbStates.frame55 === 'loading' || glbStates.chiller === 'loading' || glbStates.ductBridge === 'loading' || glbStates.solar === 'loading';
+                var allOk = glbStates.tray === 'ok' && glbStates.frame55 === 'ok' && glbStates.chiller === 'ok' && glbStates.ductBridge === 'ok' && glbStates.solar === 'ok';
+
+                dot.className = 'w-2 h-2 rounded-full';
+                if (anyLoading) {
+                    dot.classList.add('bg-amber-400', 'animate-pulse');
+                } else if (allOk) {
+                    dot.classList.add('bg-emerald-500');
+                    setTimeout(function () {
+                        if (pill) pill.style.opacity = '0.78';
+                    }, 3500);
+                } else {
+                    dot.classList.add('bg-[#c94132]');
+                }
+            }
+
+            // ------------------------------------------------------------
+            // Initialize Three.js Scene
+            // ------------------------------------------------------------
+            function initScene() {
+                if (typeof THREE === 'undefined') {
+                    showError('Не загружена библиотека Three.js');
+                    return;
+                }
+
+                var container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color('#111922');
+                scene.fog = new THREE.FogExp2('#111922', 0.011);
+
+                camera = new THREE.PerspectiveCamera(
+                    38,
+                    window.innerWidth / window.innerHeight,
+                    0.3,
+                    300
+                );
+                camera.position.copy(DEFAULT_CAM_POS);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.outputEncoding = THREE.sRGBEncoding;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.12;
+                container.appendChild(renderer.domElement);
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.target.copy(DEFAULT_TARGET);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.minDistance = 7;
+                controls.maxDistance = 85;
+                controls.maxPolarAngle = Math.PI / 2.08;
+                controls.minPolarAngle = 0.18;
+                controls.update();
+
+                controls.addEventListener('start', function () {
+                    cameraAnim = null;
+                });
+
+                // Twilight cool moonlight + warm 3000K architectural lighting
+                var hemiLight = new THREE.HemisphereLight('#6f8fb3', '#1d1c18', 0.55);
+                scene.add(hemiLight);
+
+                var moonLight = new THREE.DirectionalLight('#b7d1f0', 0.85);
+                moonLight.position.set(34, 52, 28);
+                moonLight.castShadow = true;
+                moonLight.shadow.mapSize.width = 2048;
+                moonLight.shadow.mapSize.height = 2048;
+                moonLight.shadow.camera.near = 10;
+                moonLight.shadow.camera.far = 140;
+                var d = 38;
+                moonLight.shadow.camera.left = -d;
+                moonLight.shadow.camera.right = d;
+                moonLight.shadow.camera.top = d;
+                moonLight.shadow.camera.bottom = -d;
+                moonLight.shadow.bias = -0.0005;
+                scene.add(moonLight);
+
+                var rimLight = new THREE.DirectionalLight('#3e5a7a', 0.45);
+                rimLight.position.set(-34, 24, -28);
+                scene.add(rimLight);
+
+                // Warm 3000K architectural accent lights
+                var warmRoofLight = new THREE.PointLight('#ffca88', 1.35, 36, 1.5);
+                warmRoofLight.position.set(0, ROOF_Y + 8.5, 2.5);
+                scene.add(warmRoofLight);
+
+                var warmFrontLight = new THREE.PointLight('#ffbe73', 1.4, 28, 1.6);
+                warmFrontLight.position.set(0, ROOF_Y - 2.0, 14.5);
+                scene.add(warmFrontLight);
+
+                var warmSideLightL = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
+                warmSideLightL.position.set(-15.5, 4.5, 6.0);
+                scene.add(warmSideLightL);
+
+                var warmSideLightR = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
+                warmSideLightR.position.set(15.5, 4.5, 6.0);
+                scene.add(warmSideLightR);
+
+                // Initialize shared materials
+                matGalv = new THREE.MeshStandardMaterial({ color: '#b4bcc2', roughness: 0.36, metalness: 0.72 });
+                matGalvDark = new THREE.MeshStandardMaterial({ color: '#5c6369', roughness: 0.45, metalness: 0.68 });
+                matRedPad = new THREE.MeshStandardMaterial({ color: '#c94132', roughness: 0.58, metalness: 0.08 });
+                matRoofMembrane = new THREE.MeshStandardMaterial({ color: '#4a4c4f', roughness: 0.9, metalness: 0.05 });
+                matMetalLight = new THREE.MeshStandardMaterial({ color: '#ced4d9', roughness: 0.36, metalness: 0.48 });
+                matDuct = new THREE.MeshStandardMaterial({ color: '#aeb7be', roughness: 0.36, metalness: 0.7 });
+
+                // Build environment & rooftop
+                buildDarkForest();
+                buildHeroBuildingAndRoof();
+                buildCableTraysAndGuardrail();
+
+                // Load GitHub GLB models with immediate procedural fallbacks
+                loadTrayGLB();
+                loadFrame55GLB();
+                loadChillerGLB();
+                loadDuctBridgeGLB();
+                loadSolarGLB();
+
+                // Build UI
+                buildHotspots();
+                buildObjectsDropdown();
+                bindUIEvents();
+
+                window.addEventListener('resize', onWindowResize);
+                animate(0);
+            }
+
+            // Helper: signature red Fachamann mounting pad
+            function addRedPad(parent, x, z, y, size, height) {
+                y = y || 0;
+                size = size || 0.62;
+                height = height || 0.14;
+
+                var pad = new THREE.Mesh(
+                    new THREE.BoxGeometry(size, height, size),
+                    matRedPad
+                );
+                pad.position.set(x, y + height / 2, z);
+                pad.castShadow = true;
+                pad.receiveShadow = true;
+                parent.add(pad);
+
+                var collar = new THREE.Mesh(
+                    new THREE.BoxGeometry(size * 0.56, 0.08, size * 0.56),
+                    matGalvDark
+                );
+                collar.position.set(x, y + height + 0.04, z);
+                collar.castShadow = true;
+                parent.add(collar);
+                return pad;
+            }
+
+            // ------------------------------------------------------------
+            // Dark Coniferous Forest & Glowing Garden Bollards
+            // ------------------------------------------------------------
+            function buildDarkForest() {
+                var ground = new THREE.Mesh(
+                    new THREE.PlaneGeometry(360, 360),
+                    new THREE.MeshStandardMaterial({ color: '#191f1a', roughness: 0.96, metalness: 0.02 })
+                );
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                scene.add(ground);
+
+                // Subtle gravel terrace apron around the building
+                var apron = new THREE.Mesh(
+                    new THREE.PlaneGeometry(34, 29),
+                    new THREE.MeshStandardMaterial({ color: '#222629', roughness: 0.88 })
+                );
+                apron.rotation.x = -Math.PI / 2;
+                apron.position.y = 0.04;
+                apron.receiveShadow = true;
+                scene.add(apron);
+
+                // 3 concentric rings of multi-tiered dark pines
+                var pineColors = [
+                    new THREE.MeshStandardMaterial({ color: '#16241b', roughness: 0.92 }),
+                    new THREE.MeshStandardMaterial({ color: '#1c2d22', roughness: 0.9 }),
+                    new THREE.MeshStandardMaterial({ color: '#121e17', roughness: 0.94 })
+                ];
+                var trunkMat = new THREE.MeshStandardMaterial({ color: '#2a211b', roughness: 0.95 });
+
+                var rings = [
+                    { count: 24, rMin: 20, rMax: 29, sMin: 1.0, sMax: 1.5 },
+                    { count: 36, rMin: 30, rMax: 45, sMin: 1.25, sMax: 1.9 },
+                    { count: 48, rMin: 46, rMax: 72, sMin: 1.5, sMax: 2.35 }
+                ];
+
+                rings.forEach(function (ring) {
+                    for (var i = 0; i < ring.count; i++) {
+                        var angle = (i / ring.count) * Math.PI * 2 + (rand() - 0.5) * 0.28;
+                        var dist = ring.rMin + rand() * (ring.rMax - ring.rMin);
+                        var tx = Math.cos(angle) * dist;
+                        var tz = Math.sin(angle) * dist;
+                        var sc = ring.sMin + rand() * (ring.sMax - ring.sMin);
+
+                        var tree = new THREE.Group();
+                        tree.position.set(tx, 0, tz);
+
+                        var trunk = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.22 * sc, 0.36 * sc, 3.2 * sc, 6),
+                            trunkMat
+                        );
+                        trunk.position.y = 1.6 * sc;
+                        tree.add(trunk);
+
+                        var foliageMat = pineColors[Math.floor(rand() * pineColors.length)];
+                        for (var tier = 0; tier < 3; tier++) {
+                            var cone = new THREE.Mesh(
+                                new THREE.ConeGeometry((2.3 - tier * 0.52) * sc, (4.4 - tier * 0.65) * sc, 7),
+                                foliageMat
+                            );
+                            cone.position.y = (4.2 + tier * 2.55) * sc;
+                            cone.rotation.y = rand() * Math.PI;
+                            cone.castShadow = true;
+                            cone.receiveShadow = true;
+                            tree.add(cone);
+                        }
+
+                        scene.add(tree);
+                    }
+                });
+
+                // Glowing warm garden bollards around the perimeter
+                var bollardMat = new THREE.MeshStandardMaterial({
+                    color: '#fff1d6',
+                    emissive: '#ffbe70',
+                    emissiveIntensity: 1.8,
+                    roughness: 0.2
+                });
+                var bollardCoords = [
+                    [-15.2, 12.2], [-8.0, 12.6], [0, 12.8], [8.0, 12.6], [15.2, 12.2],
+                    [-15.2, -12.2], [15.2, -12.2], [-15.8, 0], [15.8, 0]
+                ];
+                bollardCoords.forEach(function (pt) {
+                    var globe = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), bollardMat);
+                    globe.position.set(pt[0], 0.42, pt[1]);
+                    scene.add(globe);
+                });
+            }
+
+            // ------------------------------------------------------------
+            // Hero Building (Graphite & Timber with 3000K Cove LEDs)
+            // ------------------------------------------------------------
+            function buildHeroBuildingAndRoof() {
+                var building = new THREE.Group();
+                var W = 25;
+                var D = 20;
+
+                var bodyMat = new THREE.MeshStandardMaterial({ color: '#2b2e31', roughness: 0.78 });
+                var timberMat = new THREE.MeshStandardMaterial({ color: '#5c4330', roughness: 0.72 });
+                var darkFrameMat = new THREE.MeshStandardMaterial({ color: '#1d1f21', roughness: 0.55, metalness: 0.2 });
+                var glassWarmMat = new THREE.MeshStandardMaterial({
+                    color: '#ffe2ba',
+                    emissive: '#ffb866',
+                    emissiveIntensity: 0.52,
+                    roughness: 0.25,
+                    metalness: 0.25
+                });
+                var ledMat = new THREE.MeshBasicMaterial({ color: '#ffd394' });
+
+                var mainBody = new THREE.Mesh(new THREE.BoxGeometry(W, ROOF_Y, D), bodyMat);
+                mainBody.position.set(0, ROOF_Y / 2, 0);
+                mainBody.castShadow = true;
+                mainBody.receiveShadow = true;
+                building.add(mainBody);
+
+                // Timber accent band
+                var timberBand = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 3.6, D + 0.16), timberMat);
+                timberBand.position.set(0, ROOF_Y - 2.3, 0);
+                building.add(timberBand);
+
+                // Dark modern architectural facade bands
+                var bandTop = new THREE.Mesh(new THREE.BoxGeometry(W + 0.55, 0.75, D + 0.55), darkFrameMat);
+                bandTop.position.set(0, ROOF_Y - 0.35, 0);
+                building.add(bandTop);
+
+                var bandMid = new THREE.Mesh(new THREE.BoxGeometry(W + 0.45, 0.45, D + 0.45), darkFrameMat);
+                bandMid.position.set(0, ROOF_Y - 4.2, 0);
+                building.add(bandMid);
+
+                // Warm 3000K LED cove strips under eaves and mid band
+                var ledFrontTop = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, 0.12), ledMat);
+                ledFrontTop.position.set(0, ROOF_Y - 0.76, D / 2 + 0.18);
+                building.add(ledFrontTop);
+
+                var ledBackTop = ledFrontTop.clone();
+                ledBackTop.position.z = -D / 2 - 0.18;
+                building.add(ledBackTop);
+
+                var ledFrontMid = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.08, 0.1), ledMat);
+                ledFrontMid.position.set(0, ROOF_Y - 4.46, D / 2 + 0.16);
+                building.add(ledFrontMid);
+
+                // Vertical dark pilasters on front/back
+                [-12.4, -4.2, 4.2, 12.4].forEach(function (px) {
+                    var pFront = new THREE.Mesh(new THREE.BoxGeometry(0.65, ROOF_Y, 0.45), darkFrameMat);
+                    pFront.position.set(px, ROOF_Y / 2, D / 2 + 0.12);
+                    building.add(pFront);
+
+                    var pBack = new THREE.Mesh(new THREE.BoxGeometry(0.65, ROOF_Y, 0.45), darkFrameMat);
+                    pBack.position.set(px, ROOF_Y / 2, -D / 2 - 0.12);
+                    building.add(pBack);
+                });
+
+                // Warm glowing interior windows on front and back
+                for (var row = 0; row < 2; row++) {
+                    var wy = ROOF_Y - 2.3 - row * 4.1;
+                    [-8.3, 0, 8.3].forEach(function (wx) {
+                        var winF = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.7, 0.12), glassWarmMat);
+                        winF.position.set(wx, wy, D / 2 + 0.12);
+                        building.add(winF);
+
+                        var winB = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.7, 0.12), glassWarmMat);
+                        winB.position.set(wx, wy, -D / 2 - 0.12);
+                        building.add(winB);
+                    });
+                }
+
+                // Flat roof dark membrane surface
+                var roofDeck = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.12, D - 0.4), matRoofMembrane);
+                roofDeck.position.set(0, ROOF_Y + 0.02, 0);
+                roofDeck.receiveShadow = true;
+                building.add(roofDeck);
+
+                // Darker walkway paths on roof membrane
+                var walkwayMat = new THREE.MeshStandardMaterial({ color: '#383a3d', roughness: 0.94 });
+                var path1 = new THREE.Mesh(new THREE.PlaneGeometry(21, 1.3), walkwayMat);
+                path1.rotation.x = -Math.PI / 2;
+                path1.position.set(0, ROOF_Y + 0.09, -6.2);
+                path1.receiveShadow = true;
+                building.add(path1);
+
+                var path2 = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 15.5), walkwayMat);
+                path2.rotation.x = -Math.PI / 2;
+                path2.position.set(4.6, ROOF_Y + 0.09, 0.5);
+                path2.receiveShadow = true;
+                building.add(path2);
+
+                // Roof parapet walls
+                var parapetH = 0.85;
+                var parapetT = 0.45;
+                var parapetMat = new THREE.MeshStandardMaterial({ color: '#36383b', roughness: 0.8 });
+
+                var pNorth = new THREE.Mesh(new THREE.BoxGeometry(W, parapetH, parapetT), parapetMat);
+                pNorth.position.set(0, ROOF_Y + parapetH / 2, -D / 2 + parapetT / 2);
+                pNorth.castShadow = true;
+                pNorth.receiveShadow = true;
+                building.add(pNorth);
+
+                var pSouth = new THREE.Mesh(new THREE.BoxGeometry(W, parapetH, parapetT), parapetMat);
+                pSouth.position.set(0, ROOF_Y + parapetH / 2, D / 2 - parapetT / 2);
+                pSouth.castShadow = true;
+                pSouth.receiveShadow = true;
+                building.add(pSouth);
+
+                var pWest = new THREE.Mesh(new THREE.BoxGeometry(parapetT, parapetH, D - parapetT * 2), parapetMat);
+                pWest.position.set(-W / 2 + parapetT / 2, ROOF_Y + parapetH / 2, 0);
+                pWest.castShadow = true;
+                pWest.receiveShadow = true;
+                building.add(pWest);
+
+                var pEast = new THREE.Mesh(new THREE.BoxGeometry(parapetT, parapetH, D - parapetT * 2), parapetMat);
+                pEast.position.set(W / 2 - parapetT / 2, ROOF_Y + parapetH / 2, 0);
+                pEast.castShadow = true;
+                pEast.receiveShadow = true;
+                building.add(pEast);
+
+                // Warm inner parapet LED accent strips
+                var innerLedN = new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.06, 0.06), ledMat);
+                innerLedN.position.set(0, ROOF_Y + 0.25, -D / 2 + parapetT + 0.04);
+                building.add(innerLedN);
+
+                var innerLedS = innerLedN.clone();
+                innerLedS.position.z = D / 2 - parapetT - 0.04;
+                building.add(innerLedS);
+
+                // Elevator/Stairwell Penthouse
+                var penthouse = new THREE.Mesh(
+                    new THREE.BoxGeometry(4.2, 4.4, 3.6),
+                    new THREE.MeshStandardMaterial({ color: '#3b3e42', roughness: 0.78 })
+                );
+                penthouse.position.set(1.5, ROOF_Y + 2.2, -7.2);
+                penthouse.castShadow = true;
+                penthouse.receiveShadow = true;
+                building.add(penthouse);
+
+                var phDoor = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.9, 2.0, 0.08),
+                    new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.65 })
+                );
+                phDoor.position.set(1.5, ROOF_Y + 1.0, -5.38);
+                building.add(phDoor);
+
+                scene.add(building);
+            }
+
+            // ------------------------------------------------------------
+            // GitHub GLB Chiller Frame (FS.3300.0410.082)
+            // ------------------------------------------------------------
+            function createFallbackChillerFrame() {
+                var group = new THREE.Group();
+                var cx = -9.0;
+                var cz = -3.2;
+
+                var xs = [-1.8, 0, 1.8];
+                var zs = [-2.2, 0, 2.2];
+                xs.forEach(function (dx) {
+                    zs.forEach(function (dz) {
+                        addRedPad(group, cx + dx, cz + dz, ROOF_Y + 0.08, 0.65, 0.16);
+                        var post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), matGalvDark);
+                        post.position.set(cx + dx, ROOF_Y + 0.72, cz + dz);
+                        post.castShadow = true;
+                        group.add(post);
+                    });
+                });
+
+                zs.forEach(function (dz) {
+                    var beam = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.2, 0.2), matGalv);
+                    beam.position.set(cx, ROOF_Y + 1.25, cz + dz);
+                    beam.castShadow = true;
+                    group.add(beam);
+                });
+                return group;
+            }
+
+            function loadChillerGLB() {
+                var fallback = createFallbackChillerFrame();
+                scene.add(fallback);
+
+                if (typeof THREE.GLTFLoader === 'undefined') {
+                    glbStates.chiller = 'fallback';
+                    updateCombinedGlbStatus();
+                    return;
+                }
+
+                var loader = new THREE.GLTFLoader();
+                loader.setCrossOrigin('anonymous');
+
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (!done) {
+                        done = true;
+                        glbStates.chiller = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                }, 7000);
+
+                loader.load(
+                    GLB_CHILLER_URL,
+                    function (gltf) {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+
+                        var model = gltf.scene;
+                        model.traverse(function (child) {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        model.rotation.y = Math.PI / 2;
+                        model.updateMatrixWorld(true);
+                        var box = new THREE.Box3().setFromObject(model);
+                        var size = box.getSize(new THREE.Vector3());
+                        var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+                        var scale = (5.4 * 2.0) / maxDim;
+                        model.scale.setScalar(scale);
+
+                        model.updateMatrixWorld(true);
+                        box.setFromObject(model);
+                        var center = box.getCenter(new THREE.Vector3());
+                        model.position.x = -9.0 - center.x;
+                        model.position.z = -3.2 - center.z;
+                        model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+                        scene.remove(fallback);
+                        scene.add(model);
+                        glbStates.chiller = 'ok';
+                        updateCombinedGlbStatus();
+                    },
+                    undefined,
+                    function () {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        glbStates.chiller = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                );
+            }
+
+            // ------------------------------------------------------------
+            // GitHub GLB Duct Supports & Crossover Bridge (FS.3300.0410.082)
+            // ------------------------------------------------------------
+            function createFallbackDuctBridge() {
+                var group = new THREE.Group();
+                var duct1 = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.95, 1.15), matDuct);
+                duct1.position.set(1.2, ROOF_Y + 1.45, -2.5);
+                duct1.castShadow = true;
+                group.add(duct1);
+
+                var deck = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 2.1), matGalvDark);
+                deck.position.set(2.8, ROOF_Y + 2.25, -2.5);
+                deck.castShadow = true;
+                group.add(deck);
+                return group;
+            }
+
+            function loadDuctBridgeGLB() {
+                var fallback = createFallbackDuctBridge();
+                scene.add(fallback);
+
+                if (typeof THREE.GLTFLoader === 'undefined') {
+                    glbStates.ductBridge = 'fallback';
+                    updateCombinedGlbStatus();
+                    return;
+                }
+
+                var loader = new THREE.GLTFLoader();
+                loader.setCrossOrigin('anonymous');
+
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (!done) {
+                        done = true;
+                        glbStates.ductBridge = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                }, 7000);
+
+                loader.load(
+                    GLB_DUCT_BRIDGE_URL,
+                    function (gltf) {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+
+                        var model = gltf.scene;
+                        model.traverse(function (child) {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        model.rotation.y = Math.PI / 2;
+                        model.updateMatrixWorld(true);
+                        var box = new THREE.Box3().setFromObject(model);
+                        var size = box.getSize(new THREE.Vector3());
+                        var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+                        var scale = 12.5 / maxDim;
+                        model.scale.setScalar(scale);
+
+                        model.updateMatrixWorld(true);
+                        box.setFromObject(model);
+                        var center = box.getCenter(new THREE.Vector3());
+                        model.position.x = 1.4 - center.x;
+                        model.position.z = -2.5 - center.z;
+                        model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+                        scene.remove(fallback);
+                        scene.add(model);
+                        glbStates.ductBridge = 'ok';
+                        updateCombinedGlbStatus();
+                    },
+                    undefined,
+                    function () {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        glbStates.ductBridge = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                );
+            }
+
+            // ------------------------------------------------------------
+            // Safety Guardrail & Fallback Tray Run
+            // ------------------------------------------------------------
+            function buildCableTraysAndGuardrail() {
+                var group = new THREE.Group();
+
+                for (var gx = -11; gx <= 11; gx += 3.6) {
+                    var postS = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.75, 0.06), matGalvDark);
+                    postS.position.set(gx, ROOF_Y + 1.15, 9.5);
+                    group.add(postS);
+                }
+                var railS = new THREE.Mesh(new THREE.BoxGeometry(22.4, 0.05, 0.05), matGalv);
+                railS.position.set(0, ROOF_Y + 1.5, 9.5);
+                group.add(railS);
+
+                scene.add(group);
+            }
+
+            function createFallbackTrayRun() {
+                var group = new THREE.Group();
+                var tray = new THREE.Mesh(new THREE.BoxGeometry(16, 0.14, 0.65), matGalv);
+                tray.position.set(-2.0, ROOF_Y + 0.55, 8.1);
+                tray.castShadow = true;
+                group.add(tray);
+
+                [-9.5, -6.5, -3.5, -0.5, 2.5, 5.5].forEach(function (tx) {
+                    addRedPad(group, tx, 8.1, ROOF_Y + 0.08, 0.42, 0.1);
+                    var leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), matGalvDark);
+                    leg.position.set(tx, ROOF_Y + 0.34, 8.1);
+                    group.add(leg);
+                });
+                return group;
+            }
+
+            // ------------------------------------------------------------
+            // GitHub GLB Cable Trays (33SLDASM.glb)
+            // ------------------------------------------------------------
+            function loadTrayGLB() {
+                var fallback = createFallbackTrayRun();
+                scene.add(fallback);
+
+                if (typeof THREE.GLTFLoader === 'undefined') {
+                    glbStates.tray = 'fallback';
+                    updateCombinedGlbStatus();
+                    return;
+                }
+
+                var loader = new THREE.GLTFLoader();
+                loader.setCrossOrigin('anonymous');
+
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (!done) {
+                        done = true;
+                        glbStates.tray = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                }, 7000);
+
+                loader.load(
+                    GLB_TRAY_URL,
+                    function (gltf) {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+
+                        var model = gltf.scene;
+                        model.traverse(function (child) {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        model.rotation.y = Math.PI / 2;
+                        model.updateMatrixWorld(true);
+
+                        var box = new THREE.Box3().setFromObject(model);
+                        var size = box.getSize(new THREE.Vector3());
+                        var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+                        var scale = 14.0 / maxDim;
+                        model.scale.setScalar(scale);
+
+                        model.updateMatrixWorld(true);
+                        box.setFromObject(model);
+                        var center = box.getCenter(new THREE.Vector3());
+                        model.position.x = -2.0 - center.x;
+                        model.position.z = 8.1 - center.z;
+                        model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+                        scene.remove(fallback);
+                        scene.add(model);
+                        glbStates.tray = 'ok';
+                        updateCombinedGlbStatus();
+                    },
+                    undefined,
+                    function () {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        glbStates.tray = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                );
+            }
+
+            // ------------------------------------------------------------
+            // Second GitHub GLB Support Frame (55.glb) at VRF Position
+            // ------------------------------------------------------------
+            function createFallbackFrame55() {
+                var frame = new THREE.Group();
+                var W = 3.4;
+                var D = 2.4;
+                var H = 1.05;
+
+                [-W / 2, W / 2].forEach(function (x) {
+                    [-D / 2, D / 2].forEach(function (z) {
+                        addRedPad(frame, x, z, 0, 0.58, 0.14);
+                        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, H, 0.15), matGalvDark);
+                        leg.position.set(x, 0.14 + H / 2, z);
+                        leg.castShadow = true;
+                        leg.receiveShadow = true;
+                        frame.add(leg);
+                    });
+                });
+
+                [-D / 2, D / 2].forEach(function (z) {
+                    var rail = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.15, 0.15), matGalv);
+                    rail.position.set(0, 0.14 + H, z);
+                    rail.castShadow = true;
+                    frame.add(rail);
+                });
+                [-W / 2, W / 2].forEach(function (x) {
+                    var rail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, D + 0.2), matGalv);
+                    rail.position.set(x, 0.14 + H, 0);
+                    rail.castShadow = true;
+                    frame.add(rail);
+                });
+
+                var cross = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, D), matGalv);
+                cross.position.set(0, 0.14 + H, 0);
+                cross.castShadow = true;
+                frame.add(cross);
+
+                frame.position.set(8.8, ROOF_Y + 0.08, 2.0);
+                return frame;
+            }
+
+            function loadFrame55GLB() {
+                var fallback = createFallbackFrame55();
+                scene.add(fallback);
+
+                if (typeof THREE.GLTFLoader === 'undefined') {
+                    glbStates.frame55 = 'fallback';
+                    updateCombinedGlbStatus();
+                    return;
+                }
+
+                var loader = new THREE.GLTFLoader();
+                loader.setCrossOrigin('anonymous');
+
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (!done) {
+                        done = true;
+                        glbStates.frame55 = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                }, 7000);
+
+                loader.load(
+                    GLB_55_URL,
+                    function (gltf) {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+
+                        var model = gltf.scene;
+                        model.traverse(function (child) {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        var box = new THREE.Box3().setFromObject(model);
+                        var size = box.getSize(new THREE.Vector3());
+                        var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+                        var scale = 4.2 / maxDim;
+                        model.scale.setScalar(scale);
+
+                        box.setFromObject(model);
+                        var center = box.getCenter(new THREE.Vector3());
+                        model.position.x = 8.8 - center.x;
+                        model.position.z = 4.0 - center.z;
+                        model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+                        scene.remove(fallback);
+                        scene.add(model);
+                        glbStates.frame55 = 'ok';
+                        updateCombinedGlbStatus();
+                    },
+                    undefined,
+                    function () {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        glbStates.frame55 = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                );
+            }
+
+            // ------------------------------------------------------------
+            // GitHub GLB Solar Panel Frame (Солнечная_панель.glb)
+            // ------------------------------------------------------------
+            function createFallbackSolarFrame() {
+                var group = new THREE.Group();
+                var ahu = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.1, 2.0), matMetalLight);
+                ahu.position.set(7.4, ROOF_Y + 1.55, -5.8);
+                ahu.castShadow = true;
+                group.add(ahu);
+
+                [5.6, 7.4, 9.2].forEach(function (lx) {
+                    [-6.5, -5.1].forEach(function (lz) {
+                        addRedPad(group, lx, lz, ROOF_Y + 0.08, 0.55, 0.14);
+                        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.14), matGalvDark);
+                        leg.position.set(lx, ROOF_Y + 0.36, lz);
+                        group.add(leg);
+                    });
+                });
+                return group;
+            }
+
+            function loadSolarGLB() {
+                var fallback = createFallbackSolarFrame();
+                scene.add(fallback);
+
+                if (typeof THREE.GLTFLoader === 'undefined') {
+                    glbStates.solar = 'fallback';
+                    updateCombinedGlbStatus();
+                    return;
+                }
+
+                var loader = new THREE.GLTFLoader();
+                loader.setCrossOrigin('anonymous');
+
+                var done = false;
+                var timer = setTimeout(function () {
+                    if (!done) {
+                        done = true;
+                        glbStates.solar = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                }, 7000);
+
+                loader.load(
+                    GLB_SOLAR_URL,
+                    function (gltf) {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+
+                        var model = gltf.scene;
+                        model.traverse(function (child) {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+
+                        model.updateMatrixWorld(true);
+                        var box = new THREE.Box3().setFromObject(model);
+                        var size = box.getSize(new THREE.Vector3());
+                        var maxDim = Math.max(size.x, size.y, size.z, 0.001);
+                        var scale = 4.6 / maxDim;
+                        model.scale.setScalar(scale);
+
+                        model.updateMatrixWorld(true);
+                        box.setFromObject(model);
+                        var center = box.getCenter(new THREE.Vector3());
+                        model.position.x = 9.4 - center.x;
+                        model.position.z = -6.6 - center.z;
+                        model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+                        scene.remove(fallback);
+                        scene.add(model);
+                        glbStates.solar = 'ok';
+                        updateCombinedGlbStatus();
+                    },
+                    undefined,
+                    function () {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        glbStates.solar = 'fallback';
+                        updateCombinedGlbStatus();
+                    }
+                );
+            }
+
+            // ------------------------------------------------------------
+            // HTML Floating Hotspots & Projection
+            // ------------------------------------------------------------
+            function buildHotspots() {
+                var layer = document.getElementById('hotspots-layer');
+                layer.innerHTML = '';
+
+                hotspotElements = NODES.map(function (node) {
+                    var el = document.createElement('button');
+                    el.type = 'button';
+                    el.className = 'hotspot-pin' + (node.primary ? ' is-primary' : '');
+                    el.setAttribute('aria-label', node.title);
+                    el.innerHTML =
+                        '<div class="pin-tooltip">' + node.title + '</div>' +
+                        '<div class="pin-bubble"><span class="pin-icon">+</span></div>';
+                    el.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        focusNode(node.id);
+                    });
+                    layer.appendChild(el);
+                    return { id: node.id, data: node, el: el };
+                });
+            }
+
+            function updateHotspotsPosition() {
+                var width = window.innerWidth;
+                var height = window.innerHeight;
+
+                hotspotElements.forEach(function (item) {
+                    projVec.copy(item.data.pos);
+                    projVec.project(camera);
+
+                    if (projVec.z > 1) {
+                        item.el.style.opacity = '0';
+                        item.el.style.pointerEvents = 'none';
+                        return;
+                    }
+
+                    var x = (projVec.x * 0.5 + 0.5) * width;
+                    var y = (-projVec.y * 0.5 + 0.5) * height;
+
+                    item.el.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0) translate(-50%, -50%)';
+                    item.el.style.opacity = '1';
+                    item.el.style.pointerEvents = 'auto';
+                    item.el.classList.toggle('active', item.id === activeId);
+                });
+            }
+
+            // ------------------------------------------------------------
+            // Smooth Camera Fly-to & Description Card
+            // ------------------------------------------------------------
+            function animateCameraTo(targetPos, camPos, duration) {
+                duration = duration || 900;
+                cameraAnim = {
+                    startTime: performance.now(),
+                    duration: duration,
+                    startCam: camera.position.clone(),
+                    endCam: camPos.clone(),
+                    startTarget: controls.target.clone(),
+                    endTarget: targetPos.clone()
+                };
+            }
+
+            window.focusNode = function (id) {
+                var idx = NODES.findIndex(function (n) { return n.id === id; });
+                if (idx === -1) return;
+
+                var node = NODES[idx];
+                activeId = node.id;
+
+                var target = node.pos.clone();
+                target.y = Math.max(ROOF_Y + 0.4, target.y - 1.1);
+                var camPos = target.clone().add(node.camOffset);
+                animateCameraTo(target, camPos, 900);
+
+                document.getElementById('card-title').textContent = node.title;
+                document.getElementById('card-category').textContent = node.category;
+                document.getElementById('card-spec').textContent = node.spec;
+                document.getElementById('card-description').textContent = node.description;
+                document.getElementById('card-counter').textContent = (idx + 1) + ' / ' + NODES.length;
+
+                var actionWrap = document.getElementById('card-action-wrap');
+                if (actionWrap) {
+                    if (node.pageUrl) {
+                        actionWrap.innerHTML =
+                            '<a href="' + node.pageUrl + '" target="_blank" rel="noopener noreferrer" ' +
+                            'class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-medium tracking-[0.08em] uppercase bg-[#ffcb88] text-[#111922] hover:bg-[#ffd9a6] transition-colors shadow-md">' +
+                            '<span>Открыть конфигуратор</span>' +
+                            '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>' +
+                            '</a>';
+                    } else {
+                        actionWrap.innerHTML =
+                            '<button type="button" disabled ' +
+                            'class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-[12px] font-semibold tracking-[0.08em] uppercase bg-[#c94132]/20 border border-[#c94132]/70 text-[#ff6b5b] cursor-not-allowed">' +
+                            'В разработке' +
+                            '</button>';
+                    }
+                }
+
+                var card = document.getElementById('info-card');
+                card.classList.remove('hidden');
+                requestAnimationFrame(function () {
+                    card.classList.remove('opacity-0', 'translate-y-4');
+                });
+
+                closeObjectsDropdown();
+                closeMenu();
+            };
+
+            function closeInfoCard() {
+                activeId = null;
+                var card = document.getElementById('info-card');
+                card.classList.add('opacity-0', 'translate-y-4');
+                setTimeout(function () { card.classList.add('hidden'); }, 260);
+            }
+
+            window.resetCamera = function () {
+                closeInfoCard();
+                animateCameraTo(DEFAULT_TARGET, DEFAULT_CAM_POS, 950);
+            };
+
+            function stepNode(dir) {
+                if (!activeId) {
+                    focusNode(NODES[0].id);
+                    return;
+                }
+                var idx = NODES.findIndex(function (n) { return n.id === activeId; });
+                var nextIdx = (idx + dir + NODES.length) % NODES.length;
+                focusNode(NODES[nextIdx].id);
+            }
+
+            // ------------------------------------------------------------
+            // UI Dropdowns, Menu & Zoom
+            // ------------------------------------------------------------
+            function buildObjectsDropdown() {
+                var list = document.getElementById('objects-list');
+                list.innerHTML = '';
+                NODES.forEach(function (node) {
+                    var btn = document.createElement('button');
+                    btn.className = 'w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10 transition-colors flex items-center justify-between gap-2 group';
+                    btn.innerHTML =
+                        '<div>' +
+                        '<div class="text-[13px] font-medium text-[#f2ece3] group-hover:text-[#ffcb88] transition-colors">' + node.title + '</div>' +
+                        '<div class="text-[10px] tracking-[0.06em] uppercase text-[#b0a79b]">' + node.category + '</div>' +
+                        '</div>' +
+                        '<span class="text-[10px] text-[#e6dfd4] whitespace-nowrap">' + node.spec + '</span>';
+                    btn.addEventListener('click', function () { focusNode(node.id); });
+                    list.appendChild(btn);
+                });
+            }
+
+            function toggleObjectsDropdown() {
+                var dd = document.getElementById('objects-dropdown');
+                if (dd.classList.contains('hidden')) {
+                    dd.classList.remove('hidden');
+                    requestAnimationFrame(function () {
+                        dd.classList.remove('opacity-0', '-translate-y-2');
+                    });
+                } else {
+                    closeObjectsDropdown();
+                }
+            }
+
+            function closeObjectsDropdown() {
+                var dd = document.getElementById('objects-dropdown');
+                if (!dd.classList.contains('hidden')) {
+                    dd.classList.add('opacity-0', '-translate-y-2');
+                    setTimeout(function () { dd.classList.add('hidden'); }, 200);
+                }
+            }
+
+            function openMenu() {
+                var drawer = document.getElementById('menu-drawer');
+                drawer.classList.remove('hidden');
+                requestAnimationFrame(function () {
+                    document.getElementById('menu-backdrop').classList.remove('opacity-0');
+                    document.getElementById('menu-content').classList.remove('-translate-x-full');
+                });
+            }
+
+            function closeMenu() {
+                var drawer = document.getElementById('menu-drawer');
+                if (drawer.classList.contains('hidden')) return;
+                document.getElementById('menu-backdrop').classList.add('opacity-0');
+                document.getElementById('menu-content').classList.add('-translate-x-full');
+                setTimeout(function () { drawer.classList.add('hidden'); }, 300);
+            }
+
+            function zoomCamera(factor) {
+                cameraAnim = null;
+                var offset = camera.position.clone().sub(controls.target);
+                var newLen = THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance);
+                offset.setLength(newLen);
+                animateCameraTo(controls.target.clone(), controls.target.clone().add(offset), 320);
+            }
+
+            function bindUIEvents() {
+                document.getElementById('btn-objects').addEventListener('click', toggleObjectsDropdown);
+                document.getElementById('close-objects').addEventListener('click', closeObjectsDropdown);
+
+                document.getElementById('btn-menu').addEventListener('click', openMenu);
+                document.getElementById('close-menu').addEventListener('click', closeMenu);
+                document.getElementById('menu-backdrop').addEventListener('click', closeMenu);
+
+                document.getElementById('card-close').addEventListener('click', closeInfoCard);
+                document.getElementById('card-prev').addEventListener('click', function () { stepNode(-1); });
+                document.getElementById('card-next').addEventListener('click', function () { stepNode(1); });
+
+                document.getElementById('btn-reset-top').addEventListener('click', resetCamera);
+                document.getElementById('logo-reset').addEventListener('click', function (e) {
+                    e.preventDefault();
+                    resetCamera();
+                });
+
+                document.getElementById('btn-compass').addEventListener('click', resetCamera);
+                document.getElementById('btn-zoom-in').addEventListener('click', function () { zoomCamera(0.75); });
+                document.getElementById('btn-zoom-out').addEventListener('click', function () { zoomCamera(1.3); });
+            }
+
+            // ------------------------------------------------------------
+            // Resize & Animation Loop
+            // ------------------------------------------------------------
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+
+                if (cameraAnim) {
+                    var t = Math.min(1, (now - cameraAnim.startTime) / cameraAnim.duration);
+                    var ease = 1 - Math.pow(1 - t, 3);
+                    camera.position.lerpVectors(cameraAnim.startCam, cameraAnim.endCam, ease);
+                    controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
+                    if (t >= 1) cameraAnim = null;
+                }
+
+                controls.update();
+
+                var azimuth = Math.atan2(
+                    camera.position.x - controls.target.x,
+                    camera.position.z - controls.target.z
+                );
+                var needle = document.getElementById('compass-needle');
+                if (needle) {
+                    needle.style.transform = 'rotate(' + azimuth + 'rad)';
+                }
+
+                renderer.render(scene, camera);
+                updateHotspotsPosition();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () {
+                    try {
+                        initScene();
+                    } catch (err) {
+                        showError(err && err.message ? err.message : String(err));
+                    }
+                });
+            } else {
+                try {
+                    initScene();
+                } catch (err) {
+                    showError(err && err.message ? err.message : String(err));
+                }
+            }
+        })();
+    </script>
+</body>
+</html>
