@@ -982,7 +982,7 @@
 
                 loader.load(
                     GLB_DUCT_BRIDGE_URL,
-                    function (gltf) {
+                    function (gltf) { 
                         if (done) return;
                         done = true;
                         clearTimeout(timer);
@@ -1003,11 +1003,11 @@
                         var scale = 12.5 / maxDim;
                         model.scale.setScalar(scale);
 
-                        model.updateMatrixWorld(true);
+                        model.updateMatrixWorld(true);//дорожка
                         box.setFromObject(model);
                         var center = box.getCenter(new THREE.Vector3());
                         model.position.x = 1.4 - center.x;
-                        model.position.z = -2.5 - center.z;
+                        model.position.z = -0.5 - center.z;
                         model.position.y = (ROOF_Y + 0.08) - box.min.y;
 
                         scene.remove(fallback);
@@ -1388,14 +1388,14 @@ function loadPenthouseGLB() {
             var box = new THREE.Box3().setFromObject(model);
             var size = box.getSize(new THREE.Vector3());
             var maxDim = Math.max(size.x, size.y, size.z, 0.001);
-            var scale = 4.4 / maxDim;
+            var scale = (4.4 / maxDim)*1.5;
             model.scale.setScalar(scale);
 
             model.updateMatrixWorld(true);
             box.setFromObject(model);
             var center = box.getCenter(new THREE.Vector3());
             model.position.x = 1.5 - center.x;
-            model.position.z = -7.2 - center.z;
+            model.position.z = -6.2 - center.z;
             model.position.y = (ROOF_Y + 0.08) - box.min.y;
 
             scene.remove(fallback);
