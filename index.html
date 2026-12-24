@@ -481,118 +481,129 @@
             // ------------------------------------------------------------
             // Initialize Three.js Scene
             // ------------------------------------------------------------
-            function initScene() {
-                if (typeof THREE === 'undefined') {
-                    showError('Не загружена библиотека Three.js');
-                    return;
-                }
+           function initScene() {
+    if (typeof THREE === 'undefined') {
+        showError('Не загружена библиотека Three.js');
+        return;
+    }
 
-                var container = document.getElementById('canvas-container');
+    var container = document.getElementById('canvas-container');
 
-                scene = new THREE.Scene();
-                scene.background = new THREE.Color('#111922');
-                scene.fog = new THREE.FogExp2('#111922', 0.011);
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color('#111922');
+    scene.fog = new THREE.FogExp2('#111922', 0.011);
 
-                camera = new THREE.PerspectiveCamera(
-                    38,
-                    window.innerWidth / window.innerHeight,
-                    0.3,
-                    300
-                );
-                camera.position.copy(DEFAULT_CAM_POS);
+    camera = new THREE.PerspectiveCamera(
+        38,
+        window.innerWidth / window.innerHeight,
+        0.3,
+        300
+    );
+    camera.position.copy(DEFAULT_CAM_POS);
 
-                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-                renderer.setSize(window.innerWidth, window.innerHeight);
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-                renderer.shadowMap.enabled = true;
-                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-                renderer.outputEncoding = THREE.sRGBEncoding;
-                renderer.toneMapping = THREE.ACESFilmicToneMapping;
-                renderer.toneMappingExposure = 1.12;
-                container.appendChild(renderer.domElement);
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
 
-                controls = new THREE.OrbitControls(camera, renderer.domElement);
-                controls.target.copy(DEFAULT_TARGET);
-                controls.enableDamping = true;
-                controls.dampingFactor = 0.06;
-                controls.minDistance = 7;
-                controls.maxDistance = 85;
-                controls.maxPolarAngle = Math.PI / 2.08;
-                controls.minPolarAngle = 0.18;
-                controls.update();
+    if (typeof THREE.PMREMGenerator !== 'undefined') {
+        var pmrem = new THREE.PMREMGenerator(renderer);
+        var envScene = new THREE.Scene();
+        envScene.background = new THREE.Color('#1c2530');
+        var envRT = pmrem.fromScene(envScene, 0.04);
+        scene.environment = envRT.texture;
+        envRT.dispose();
+        pmrem.dispose();
+    }
 
-                controls.addEventListener('start', function () {
-                    cameraAnim = null;
-                });
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 7;
+    controls.maxDistance = 85;
+    controls.maxPolarAngle = Math.PI / 2.08;
+    controls.minPolarAngle = 0.18;
+    controls.update();
 
-                // Twilight cool moonlight + warm 3000K architectural lighting
-                var hemiLight = new THREE.HemisphereLight('#6f8fb3', '#1d1c18', 0.55);
-                scene.add(hemiLight);
+    controls.addEventListener('start', function () {
+        cameraAnim = null;
+    });
 
-                var moonLight = new THREE.DirectionalLight('#b7d1f0', 0.85);
-                moonLight.position.set(34, 52, 28);
-                moonLight.castShadow = true;
-                moonLight.shadow.mapSize.width = 2048;
-                moonLight.shadow.mapSize.height = 2048;
-                moonLight.shadow.camera.near = 10;
-                moonLight.shadow.camera.far = 140;
-                var d = 38;
-                moonLight.shadow.camera.left = -d;
-                moonLight.shadow.camera.right = d;
-                moonLight.shadow.camera.top = d;
-                moonLight.shadow.camera.bottom = -d;
-                moonLight.shadow.bias = -0.0005;
-                scene.add(moonLight);
+    // Twilight cool moonlight + warm 3000K architectural lighting
+    var hemiLight = new THREE.HemisphereLight('#6f8fb3', '#1d1c18', 0.55);
+    scene.add(hemiLight);
 
-                var rimLight = new THREE.DirectionalLight('#3e5a7a', 0.45);
-                rimLight.position.set(-34, 24, -28);
-                scene.add(rimLight);
+    var moonLight = new THREE.DirectionalLight('#b7d1f0', 0.85);
+    moonLight.position.set(34, 52, 28);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.width = 2048;
+    moonLight.shadow.mapSize.height = 2048;
+    moonLight.shadow.camera.near = 10;
+    moonLight.shadow.camera.far = 140;
+    var d = 38;
+    moonLight.shadow.camera.left = -d;
+    moonLight.shadow.camera.right = d;
+    moonLight.shadow.camera.top = d;
+    moonLight.shadow.camera.bottom = -d;
+    moonLight.shadow.bias = -0.0005;
+    scene.add(moonLight);
 
-                // Warm 3000K architectural accent lights
-                var warmRoofLight = new THREE.PointLight('#ffca88', 1.35, 36, 1.5);
-                warmRoofLight.position.set(0, ROOF_Y + 8.5, 2.5);
-                scene.add(warmRoofLight);
+    var rimLight = new THREE.DirectionalLight('#3e5a7a', 0.45);
+    rimLight.position.set(-34, 24, -28);
+    scene.add(rimLight);
 
-                var warmFrontLight = new THREE.PointLight('#ffbe73', 1.4, 28, 1.6);
-                warmFrontLight.position.set(0, ROOF_Y - 2.0, 14.5);
-                scene.add(warmFrontLight);
+    // Warm 3000K architectural accent lights
+    var warmRoofLight = new THREE.PointLight('#ffca88', 1.35, 36, 1.5);
+    warmRoofLight.position.set(0, ROOF_Y + 8.5, 2.5);
+    scene.add(warmRoofLight);
 
-                var warmSideLightL = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
-                warmSideLightL.position.set(-15.5, 4.5, 6.0);
-                scene.add(warmSideLightL);
+    var warmFrontLight = new THREE.PointLight('#ffbe73', 1.4, 28, 1.6);
+    warmFrontLight.position.set(0, ROOF_Y - 2.0, 14.5);
+    scene.add(warmFrontLight);
 
-                var warmSideLightR = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
-                warmSideLightR.position.set(15.5, 4.5, 6.0);
-                scene.add(warmSideLightR);
+    var warmSideLightL = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
+    warmSideLightL.position.set(-15.5, 4.5, 6.0);
+    scene.add(warmSideLightL);
 
-                // Initialize shared materials
-                matGalv = new THREE.MeshStandardMaterial({ color: '#b4bcc2', roughness: 0.36, metalness: 0.72 });
-                matGalvDark = new THREE.MeshStandardMaterial({ color: '#5c6369', roughness: 0.45, metalness: 0.68 });
-                matRedPad = new THREE.MeshStandardMaterial({ color: '#c94132', roughness: 0.58, metalness: 0.08 });
-                matRoofMembrane = new THREE.MeshStandardMaterial({ color: '#4a4c4f', roughness: 0.9, metalness: 0.05 });
-                matMetalLight = new THREE.MeshStandardMaterial({ color: '#ced4d9', roughness: 0.36, metalness: 0.48 });
-                matDuct = new THREE.MeshStandardMaterial({ color: '#aeb7be', roughness: 0.36, metalness: 0.7 });
+    var warmSideLightR = new THREE.PointLight('#ffbe73', 0.9, 24, 1.6);
+    warmSideLightR.position.set(15.5, 4.5, 6.0);
+    scene.add(warmSideLightR);
 
-                // Build environment & rooftop
-                buildDarkForest();
-                buildHeroBuildingAndRoof();
-                buildCableTraysAndGuardrail();
+    // Initialize shared materials
+    matGalv = new THREE.MeshStandardMaterial({ color: '#b4bcc2', roughness: 0.36, metalness: 0.72 });
+    matGalvDark = new THREE.MeshStandardMaterial({ color: '#5c6369', roughness: 0.45, metalness: 0.68 });
+    matRedPad = new THREE.MeshStandardMaterial({ color: '#c94132', roughness: 0.58, metalness: 0.08 });
+    matRoofMembrane = new THREE.MeshStandardMaterial({ color: '#4a4c4f', roughness: 0.9, metalness: 0.05 });
+    matMetalLight = new THREE.MeshStandardMaterial({ color: '#ced4d9', roughness: 0.36, metalness: 0.48 });
+    matDuct = new THREE.MeshStandardMaterial({ color: '#aeb7be', roughness: 0.36, metalness: 0.7 });
 
-                // Load GitHub GLB models with immediate procedural fallbacks
-                loadTrayGLB();
-                loadFrame55GLB();
-                loadChillerGLB();
-                loadDuctBridgeGLB();
-                loadSolarGLB();
-                loadPenthouseGLB();
-                // Build UI
-                buildHotspots();
-                buildObjectsDropdown();
-                bindUIEvents();
+    // Build environment & rooftop
+    buildDarkForest();
+    buildHeroBuildingAndRoof();
+    buildCableTraysAndGuardrail();
 
-                window.addEventListener('resize', onWindowResize);
-                animate(0);
-            }
+    // Load GitHub GLB models with immediate procedural fallbacks
+    loadTrayGLB();
+    loadFrame55GLB();
+    loadChillerGLB();
+    loadDuctBridgeGLB();
+    loadSolarGLB();
+    loadPenthouseGLB();
+
+    // Build UI
+    buildHotspots();
+    buildObjectsDropdown();
+    bindUIEvents();
+
+    window.addEventListener('resize', onWindowResize);
+    animate(0);
+}
 
             // Helper: signature red Fachamann mounting pad
             function addRedPad(parent, x, z, y, size, height) {
@@ -1260,7 +1271,7 @@
                 return group;
             }
 
-            function loadSolarGLB() {
+    function loadSolarGLB() {
                 var fallback = createFallbackSolarFrame();
                 scene.add(fallback);
 
@@ -1377,10 +1388,69 @@ function loadPenthouseGLB() {
             clearTimeout(timer);
 
             var model = gltf.scene;
+            var diffuserMeshes = [];
+
             model.traverse(function (child) {
-                if (child.isMesh) {
-                    child.castShadow = true;
-                    child.receiveShadow = true;
+                if (!child.isMesh) return;
+
+                child.castShadow = true;
+                child.receiveShadow = true;
+
+                var meshName = (child.name || '').toLowerCase();
+                var isLampPart =
+                    meshName.indexOf('светильник') !== -1 ||
+                    meshName.indexOf('lamp') !== -1 ||
+                    meshName.indexOf('sconce') !== -1 ||
+                    meshName.indexOf('diffuser') !== -1;
+                var isDoorGlassOrHandle =
+                    meshName.indexOf('стекло') !== -1 ||
+                    meshName.indexOf('glass') !== -1 ||
+                    meshName.indexOf('ручк') !== -1 ||
+                    meshName.indexOf('handle') !== -1;
+                var isDoorPart =
+                    !isDoorGlassOrHandle && (
+                        meshName.indexOf('дверь') !== -1 ||
+                        meshName.indexOf('door') !== -1 ||
+                        meshName.indexOf('полотно') !== -1
+                    );
+
+                if (meshName === 'led_diffuser' || meshName.indexOf('led_diffuser') !== -1) {
+                    diffuserMeshes.push(child);
+
+                    child.material = child.material.clone();
+                    child.material.color = new THREE.Color('#fff2d9');
+                    child.material.emissive = new THREE.Color('#ffbe6b');
+                    child.material.emissiveIntensity = 4.2;
+                    child.material.roughness = 0.25;
+                    child.material.metalness = 0.0;
+                    child.material.toneMapped = false;
+                } else if (
+                    !isLampPart && (
+                        meshName.indexOf('основание_таблич') !== -1 ||
+                        meshName.indexOf('основание таблич') !== -1 ||
+                        meshName.indexOf('exit_sign') !== -1 ||
+                        meshName.indexOf('exit_base') !== -1 ||
+                        meshName.indexOf('tablichka') !== -1 ||
+                        meshName.indexOf('выход') !== -1
+                    )
+                ) {
+                    // Приглушённый индикаторный зелёный без засвета от SpotLight / PointLight
+                    var oldMap = child.material && child.material.map ? child.material.map : null;
+                    child.material = new THREE.MeshBasicMaterial({
+                        color: oldMap ? '#86efac' : '#16a34a',
+                        map: oldMap,
+                        toneMapped: true
+                    });
+                    child.castShadow = false;
+                    child.receiveShadow = false;
+                } else if (isDoorPart) {
+                    // Тёмный матовый материал для двери, чтобы убрать белёсый засвет
+                    child.material = new THREE.MeshStandardMaterial({
+                        color: '#3c3732',
+                        roughness: 0.92,
+                        metalness: 0.05,
+                        envMapIntensity: 0.15
+                    });
                 }
             });
 
@@ -1388,7 +1458,7 @@ function loadPenthouseGLB() {
             var box = new THREE.Box3().setFromObject(model);
             var size = box.getSize(new THREE.Vector3());
             var maxDim = Math.max(size.x, size.y, size.z, 0.001);
-            var scale = (4.4 / maxDim)*1.5;
+            var scale = (4.4 / maxDim) * 1.5;
             model.scale.setScalar(scale);
 
             model.updateMatrixWorld(true);
@@ -1397,6 +1467,37 @@ function loadPenthouseGLB() {
             model.position.x = 1.5 - center.x;
             model.position.z = -6.2 - center.z;
             model.position.y = (ROOF_Y + 0.08) - box.min.y;
+
+            if (diffuserMeshes.length > 0) {
+                model.updateMatrixWorld(true);
+                var diffuserBox = new THREE.Box3();
+                diffuserMeshes.forEach(function (m) {
+                    diffuserBox.expandByObject(m);
+                });
+
+                var diffuserCenter = diffuserBox.getCenter(new THREE.Vector3());
+                var localLightPos = model.worldToLocal(diffuserCenter.clone());
+
+                // Вынос чуть от стены, чтобы не было жёсткого среза по геометрии
+                var offsetOut = 0.28 / scale;
+
+                // 1. Нижний конус — выключен для проверки засвета и границы на двери
+                var spotDown = new THREE.SpotLight('#ffbe6b', 0, 10, Math.PI * 0.42, 0.88, 1.8);
+                spotDown.position.set(localLightPos.x, localLightPos.y - 0.04 / scale, localLightPos.z + offsetOut);
+                spotDown.target.position.set(localLightPos.x, localLightPos.y - 3.5 / scale, localLightPos.z + offsetOut * 0.5);
+                spotDown.castShadow = false;
+                spotDown.shadow.mapSize.set(512, 512);
+                spotDown.shadow.bias = -0.001;
+                model.add(spotDown);
+                model.add(spotDown.target);
+
+                // 2. Верхний конус — мягко подсвечивает панель над дверью и козырёк
+                var spotUp = new THREE.SpotLight('#ffbe6b', 7, 7, Math.PI * 0.36, 0.9, 1.7);
+                spotUp.position.set(localLightPos.x, localLightPos.y + 0.04 / scale, localLightPos.z + offsetOut);
+                spotUp.target.position.set(localLightPos.x, localLightPos.y + 2.5 / scale, localLightPos.z + offsetOut * 0.5);
+                model.add(spotUp);
+                model.add(spotUp.target);
+            }
 
             scene.remove(fallback);
             scene.add(model);
@@ -1413,14 +1514,6 @@ function loadPenthouseGLB() {
         }
     );
 }
-
-
-
-
-
-
-
-
 
 
 
