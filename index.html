@@ -360,7 +360,8 @@
             var GLB_DUCT_BRIDGE_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/FS.3300.0410.082_%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BA%D0%B0_-_4-800x2000%20(1).glb';
             var GLB_SOLAR_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/%D0%A1%D0%BE%D0%BB%D0%BD%D0%B5%D1%87%D0%BD%D0%B0%D1%8F_%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D1%8C.glb';
             var GLB_PENTHOUSE_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/%D0%92%D1%8B%D1%85%D0%BE%D0%B4_%D0%BD%D0%B0_%D0%BA%D1%80%D0%BE%D0%B2%D0%BB%D1%8E.glb';
-            var ROOF_Y = 12.0;
+            var GLB_BUILDING_URL = 'https://raw.githubusercontent.com/adonskih1499-cloud/56656/main/%D0%B2%D1%8B%D1%85%D0%BE%D0%B4%20(1).glb';
+            var ROOF_Y = 13.1;
 
             var NODES = [
     {
@@ -403,7 +404,7 @@
         hideMeta: true,
         description: 'Конфигуратор переходов кровельных',
         pos: new THREE.Vector3(1.4, ROOF_Y + 2.8, -2.5),
-        camOffset: new THREE.Vector3(10.5, 7.5, 12.0)
+        camOffset: new THREE.Vector3(10.5, 7.5, 12.5)
     },
     {
         id: 'solar-panel',
@@ -435,6 +436,7 @@
                 frame55: 'loading',
                 chiller: 'loading',
                 ductBridge: 'loading',
+                penthouse: 'loading',
                 solar: 'loading',
                 penthouse: 'loading'
             };
@@ -585,7 +587,7 @@
 
     // Build environment & rooftop
     buildDarkForest();
-    buildHeroBuildingAndRoof();
+    loadBuildingGLB();
     buildCableTraysAndGuardrail();
 
     // Load GitHub GLB models with immediate procedural fallbacks
@@ -630,9 +632,110 @@
                 return pad;
             }
 
+
+
+
+function loadBuildingGLB() {
+    var fallback = buildHeroBuildingAndRoof();
+    scene.add(fallback);
+
+    if (typeof THREE.GLTFLoader === 'undefined') {
+        glbStates.building = 'fallback';
+        updateCombinedGlbStatus();
+        return fallback;
+    }
+
+    var loader = new THREE.GLTFLoader();
+    loader.setCrossOrigin('anonymous');
+
+    var done = false;
+    var timer = setTimeout(function () {
+        if (!done) {
+            done = true;
+            glbStates.building = 'fallback';
+            updateCombinedGlbStatus();
+        }
+    }, 7000);
+
+    loader.load(
+        GLB_BUILDING_URL,
+        function (gltf) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+
+            var model = gltf.scene;
+            model.traverse(function (child) {
+                if (!child.isMesh) return;
+                child.castShadow = true;
+                child.receiveShadow = true;
+
+                var meshName = (child.name || '').toLowerCase();
+                if (meshName.indexOf('glass') !== -1) {
+                    child.material = new THREE.MeshStandardMaterial({
+                        color: '#ffe2ba',
+                        emissive: '#ffb866',
+                        emissiveIntensity: 0.45,
+                        roughness: 0.15,
+                        metalness: 0.1,
+                        transparent: true,
+                        opacity: 0.55
+                    });
+                }
+            });
+
+            model.updateMatrixWorld(true);
+            var box = new THREE.Box3().setFromObject(model);
+            var height = Math.max(box.max.y - box.min.y, 0.001);
+            // Если высота дома отличается от ROOF_Y, раскомментируй масштабирование:
+            // var scale = ROOF_Y / height;
+            // model.scale.setScalar(scale);
+            model.updateMatrixWorld(true);
+            // box.setFromObject(model);
+
+            var center = box.getCenter(new THREE.Vector3());
+            model.position.x -= center.x;
+            model.position.z -= center.z;
+            model.position.y -= box.min.y; // низ здания строго на Y = 0
+
+            scene.remove(fallback);
+            scene.add(model);
+            glbStates.building = 'ok';
+            updateCombinedGlbStatus();
+        },
+        undefined,
+        function () {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            glbStates.building = 'fallback';
+            updateCombinedGlbStatus();
+        }
+    );
+
+    return fallback;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             // ------------------------------------------------------------
             // Dark Coniferous Forest & Glowing Garden Bollards
             // ------------------------------------------------------------
+var garlandBulbMats = [];
+
             function buildDarkForest() {
                 var ground = new THREE.Mesh(
                     new THREE.PlaneGeometry(360, 360),
@@ -642,7 +745,6 @@
                 ground.receiveShadow = true;
                 scene.add(ground);
 
-                // Subtle gravel terrace apron around the building
                 var apron = new THREE.Mesh(
                     new THREE.PlaneGeometry(34, 29),
                     new THREE.MeshStandardMaterial({ color: '#222629', roughness: 0.88 })
@@ -652,7 +754,6 @@
                 apron.receiveShadow = true;
                 scene.add(apron);
 
-                // 3 concentric rings of multi-tiered dark pines
                 var pineColors = [
                     new THREE.MeshStandardMaterial({ color: '#16241b', roughness: 0.92 }),
                     new THREE.MeshStandardMaterial({ color: '#1c2d22', roughness: 0.9 }),
@@ -660,10 +761,50 @@
                 ];
                 var trunkMat = new THREE.MeshStandardMaterial({ color: '#2a211b', roughness: 0.95 });
 
+                // Яркие игрушки разных форм
+                var ornamentPalette = [
+                    { color: '#ff2e2e', emissive: '#7a0c0c' }, // алый
+                    { color: '#ffd000', emissive: '#7a5a00' }, // золото
+                    { color: '#00e5ff', emissive: '#005b66' }, // бирюза
+                    { color: '#ff3ea5', emissive: '#6e0d42' }, // маджента
+                    { color: '#22ff88', emissive: '#086632' }  // изумруд
+                ];
+                var ornamentMats = ornamentPalette.map(function (p) {
+                    return new THREE.MeshStandardMaterial({
+                        color: p.color,
+                        emissive: p.emissive,
+                        emissiveIntensity: 0.55,
+                        roughness: 0.18,
+                        metalness: 0.65
+                    });
+                });
+
+                var ornamentGeos = [
+                    new THREE.SphereGeometry(0.18, 10, 10),         // шар
+                    new THREE.OctahedronGeometry(0.21, 0),          // ромб / гранёный шарик
+                    new THREE.ConeGeometry(0.13, 0.44, 7),          // сосулька / подвеска
+                    new THREE.CylinderGeometry(0.12, 0.12, 0.34, 8) // фонарик / капсула
+                ];
+
+                // Светящиеся материалы гирлянды (общий массив для мерцания в animate)
+                garlandBulbMats = [
+                    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.85, 1.0), toneMapped: false }),
+                    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 0.7, 0.6),  toneMapped: false }),
+                    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 2.2, 2.6),  toneMapped: false }),
+                    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 0.8),  toneMapped: false })
+                ];
+                var bulbGeo = new THREE.SphereGeometry(0.11, 8, 8);
+
+                var starGeo = new THREE.OctahedronGeometry(0.42, 0);
+                var starMat = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(2.8, 2.2, 1.1),
+                    toneMapped: false
+                });
+
                 var rings = [
-                    { count: 24, rMin: 20, rMax: 29, sMin: 1.0, sMax: 1.5 },
-                    { count: 36, rMin: 30, rMax: 45, sMin: 1.25, sMax: 1.9 },
-                    { count: 48, rMin: 46, rMax: 72, sMin: 1.5, sMax: 2.35 }
+                    { count: 24, rMin: 20, rMax: 29, sMin: 1.0, sMax: 1.5, decorated: true },
+                    { count: 36, rMin: 30, rMax: 45, sMin: 1.25, sMax: 1.9, decorated: true },
+                    { count: 48, rMin: 46, rMax: 72, sMin: 1.5, sMax: 2.35, decorated: false }
                 ];
 
                 rings.forEach(function (ring) {
@@ -686,22 +827,73 @@
 
                         var foliageMat = pineColors[Math.floor(rand() * pineColors.length)];
                         for (var tier = 0; tier < 3; tier++) {
+                            var coneRadius = (2.3 - tier * 0.52) * sc;
+                            var coneHeight = (4.4 - tier * 0.65) * sc;
+                            var coneY = (4.2 + tier * 2.55) * sc;
+
                             var cone = new THREE.Mesh(
-                                new THREE.ConeGeometry((2.3 - tier * 0.52) * sc, (4.4 - tier * 0.65) * sc, 7),
+                                new THREE.ConeGeometry(coneRadius, coneHeight, 7),
                                 foliageMat
                             );
-                            cone.position.y = (4.2 + tier * 2.55) * sc;
+                            cone.position.y = coneY;
                             cone.rotation.y = rand() * Math.PI;
                             cone.castShadow = true;
                             cone.receiveShadow = true;
                             tree.add(cone);
+
+                            if (ring.decorated) {
+                                var ballsInTier = 4 - tier;
+                                for (var b = 0; b < ballsInTier; b++) {
+                                    var geoIdx = (tier + b + i) % ornamentGeos.length;
+                                    var matIdx = (tier * 2 + b + i) % ornamentMats.length;
+                                    var bAngle = tier * 1.3 + b * (Math.PI * 2 / Math.max(1, ballsInTier)) + rand() * 0.35;
+                                    var bFrac = 0.22 + rand() * 0.4;
+                                    var bRadius = coneRadius * (1 - bFrac * 0.52) * 0.98;
+
+                                    var toy = new THREE.Mesh(ornamentGeos[geoIdx], ornamentMats[matIdx]);
+                                    toy.scale.setScalar(sc);
+                                    if (geoIdx === 2) {
+                                        toy.rotation.x = Math.PI; // сосулька остриём вниз
+                                    }
+                                    toy.position.set(
+                                        Math.cos(bAngle) * bRadius,
+                                        coneY - coneHeight * 0.5 + coneHeight * bFrac,
+                                        Math.sin(bAngle) * bRadius
+                                    );
+                                    tree.add(toy);
+                                }
+
+                                var bulbsInTier = 9;
+                                for (var l = 0; l < bulbsInTier; l++) {
+                                    var t = l / bulbsInTier;
+                                    var lAngle = tier * 2.2 + t * Math.PI * 2.5;
+                                    var lRadius = coneRadius * (1.01 - t * 0.55);
+                                    var bulb = new THREE.Mesh(
+                                        bulbGeo,
+                                        garlandBulbMats[(l + tier + i) % garlandBulbMats.length]
+                                    );
+                                    bulb.scale.setScalar(sc);
+                                    bulb.position.set(
+                                        Math.cos(lAngle) * lRadius,
+                                        coneY - coneHeight * 0.44 + coneHeight * t * 0.84,
+                                        Math.sin(lAngle) * lRadius
+                                    );
+                                    tree.add(bulb);
+                                }
+                            }
+                        }
+
+                        if (ring.decorated) {
+                            var topStar = new THREE.Mesh(starGeo, starMat);
+                            topStar.scale.set(sc * 0.72, sc * 1.35, sc * 0.72);
+                            topStar.position.y = (4.2 + 2 * 2.55 + 1.9) * sc;
+                            tree.add(topStar);
                         }
 
                         scene.add(tree);
                     }
                 });
 
-                // Glowing warm garden bollards around the perimeter
                 var bollardMat = new THREE.MeshStandardMaterial({
                     color: '#fff1d6',
                     emissive: '#ffbe70',
@@ -856,7 +1048,7 @@
     building.add(innerLedS);
 
     // Выход на кровлю теперь загружается отдельно через loadPenthouseGLB()
-    scene.add(building);
+    return building;
 }
             function createFallbackChillerFrame() {
                 var group = new THREE.Group();
