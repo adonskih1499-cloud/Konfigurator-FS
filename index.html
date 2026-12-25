@@ -209,12 +209,12 @@
             </button>
         </div>
 
-        <!-- Center Brand Title -->
-        <div class="pointer-events-auto absolute left-1/2 -translate-x-1/2 text-center">
-            <a href="#" id="logo-reset" class="font-serif-luxury text-lg sm:text-2xl lg:text-[27px] font-medium tracking-[0.03em] text-[#f2ece3] hover:text-[#ffcb88] transition-colors whitespace-nowrap block leading-none">
-                Конфигуратор FACHMANN SYSTEMS
-            </a>
-        </div>
+   <!-- Center Brand Title -->
+<div class="pointer-events-auto absolute left-1/2 -translate-x-1/2 text-center">
+    <a href="#" id="logo-reset" class="font-serif-luxury text-lg sm:text-2xl lg:text-[27px] font-medium tracking-[0.03em] text-[#f2ece3] hover:text-[#ffcb88] transition-colors whitespace-nowrap inline-flex items-center justify-center leading-none px-6 py-2.5 sm:px-8 sm:py-3 rounded-full bg-[#18202a]/90 border border-[#ffcb88]/30 shadow-lg backdrop-blur-sm">
+        Конфигуратор FACHMANN SYSTEMS
+    </a>
+</div>
 
         <!-- Right Reset Button -->
         <div class="flex items-center pointer-events-auto">
@@ -634,6 +634,52 @@
 
 
 
+function createSlattedWoodTexture(repeatX, repeatY) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#5e371b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(-0.48); // наклон реек как на референсе
+
+    var slatPitch = 34;
+    for (var y = -600; y < 600; y += slatPitch) {
+        var grad = ctx.createLinearGradient(0, y, 0, y + slatPitch);
+        grad.addColorStop(0.0, '#3a1f0e');
+        grad.addColorStop(0.14, '#8b5328');
+        grad.addColorStop(0.55, '#b4723c');
+        grad.addColorStop(0.88, '#7c4720');
+        grad.addColorStop(1.0, '#2a1509');
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(-600, y, 1200, slatPitch - 4);
+    }
+    ctx.restore();
+
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX || 2, repeatY || 2);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.needsUpdate = true;
+    return tex;
+}
+
+function hasNameInChain(obj, targetLower) {
+    var cur = obj;
+    while (cur) {
+        if ((cur.name || '').toLowerCase().indexOf(targetLower) !== -1) {
+            return true;
+        }
+        cur = cur.parent;
+    }
+    return false;
+}
 
 function loadBuildingGLB() {
     var fallback = buildHeroBuildingAndRoof();
@@ -665,38 +711,180 @@ function loadBuildingGLB() {
             clearTimeout(timer);
 
             var model = gltf.scene;
+
+            var slatMat = new THREE.MeshStandardMaterial({
+                color: '#7a4924',
+                emissive: new THREE.Color('#1f0e05'),
+                emissiveIntensity: 0.06,
+                roughness: 0.84,
+                metalness: 0.02
+            });
+
+            slatMat.onBeforeCompile = function (shader) {
+                shader.vertexShader = shader.vertexShader
+                    .replace(
+                        '#include <common>',
+                        '#include <common>\nvarying vec3 vSlatWorldPos;'
+                    )
+                    .replace(
+                        '#include <worldpos_vertex>',
+                        '#include <worldpos_vertex>\nvSlatWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                    );
+
+                shader.fragmentShader = shader.fragmentShader
+                    .replace(
+                        '#include <common>',
+                        [
+                            '#include <common>',
+                            'varying vec3 vSlatWorldPos;',
+                            'float slatHash(float n) { return fract(sin(n) * 43758.5453123); }',
+                            'float slatNoise2(vec2 p) {',
+                            '    vec2 i = floor(p);',
+                            '    vec2 f = fract(p);',
+                            '    vec2 u = f * f * (3.0 - 2.0 * f);',
+                            '    return mix(',
+                            '        mix(slatHash(i.x + i.y * 57.0), slatHash(i.x + 1.0 + i.y * 57.0), u.x),',
+                            '        mix(slatHash(i.x + (i.y + 1.0) * 57.0), slatHash(i.x + 1.0 + (i.y + 1.0) * 57.0), u.x),',
+                            '        u.y',
+                            '    );',
+                            '}'
+                        ].join('\n')
+                    )
+                    .replace(
+                        '#include <map_fragment>',
+                        [
+                            'float slatPitch = 0.24;',
+                            'float slatIdx = floor(vSlatWorldPos.y / slatPitch);',
+                            'float phase = fract(vSlatWorldPos.y / slatPitch);',
+                            'float gapMask = smoothstep(0.0, 0.08, phase) * (1.0 - smoothstep(0.76, 0.87, phase));',
+                            'float plankSeed = slatHash(slatIdx * 13.7);',
+                            'vec3 plankTint = mix(vec3(0.78, 0.68, 0.60), vec3(1.16, 1.00, 0.85), plankSeed);',
+                            'float alongCoord = vSlatWorldPos.x + vSlatWorldPos.z;',
+                            'float fibers = slatNoise2(vec2(alongCoord * 1.6, vSlatWorldPos.y * 34.0 + plankSeed * 19.0));',
+                            'float bevel = mix(0.68, 1.05, smoothstep(0.0, 0.22, phase)) * (1.0 - 0.20 * smoothstep(0.58, 0.82, phase));',
+                            'vec3 woodCol = diffuseColor.rgb * plankTint * bevel * mix(0.82, 1.14, fibers);',
+                            'vec3 gapCol = vec3(0.045, 0.025, 0.015);',
+                            'diffuseColor.rgb = mix(gapCol, woodCol, gapMask);'
+                        ].join('\n')
+                    );
+            };
+            slatMat.customProgramCacheKey = function () {
+                return 'fachwerk_horizontal_slats_v2_fast';
+            };
+
+            var glassMat = new THREE.MeshStandardMaterial({
+                color: '#ffe2ba',
+                emissive: '#ffb866',
+                emissiveIntensity: 0.45,
+                roughness: 0.15,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.55
+            });
+
+            var diffuserMat = new THREE.MeshStandardMaterial({
+                color: '#fff1d6',
+                emissive: new THREE.Color('#ffca88'),
+                emissiveIntensity: 1.85,
+                roughness: 0.25,
+                metalness: 0.05
+            });
+
+            function applyMaterial(mesh, mat) {
+                if (Array.isArray(mesh.material)) {
+                    mesh.material = mesh.material.map(function () { return mat; });
+                } else {
+                    mesh.material = mat;
+                }
+            }
+
+            function isLampDiffuser(mesh) {
+                var mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                var matHit = mats.some(function (m) {
+                    var mn = (m && m.name ? m.name : '').toLowerCase();
+                    return mn.indexOf('led_diffuser') !== -1 || mn.indexOf('sconce_glow') !== -1;
+                });
+                return (
+                    matHit ||
+                    hasNameInChain(mesh, 'led_diffuser') ||
+                    hasNameInChain(mesh, 'sconce_glow')
+                );
+            }
+
             model.traverse(function (child) {
                 if (!child.isMesh) return;
-                child.castShadow = true;
-                child.receiveShadow = true;
+
+                if (isLampDiffuser(child)) {
+                    applyMaterial(child, diffuserMat);
+                    child.castShadow = false;
+                    child.receiveShadow = false;
+                    return;
+                }
+
+                var mats = Array.isArray(child.material) ? child.material : [child.material];
+                var hasOldWoodMat = mats.some(function (m) {
+                    return m && m.name === 'Old Wood Planks #2';
+                });
+
+                if (
+                    child.name === 'Вставка_дома_1_3' ||
+                    hasNameInChain(child, 'вставка_дома_1_3') ||
+                    hasNameInChain(child, 'вставка_дома_1_1') ||
+                    hasOldWoodMat
+                ) {
+                    applyMaterial(child, slatMat);
+                    child.castShadow = false;
+                    child.receiveShadow = true;
+                    return;
+                }
 
                 var meshName = (child.name || '').toLowerCase();
                 if (meshName.indexOf('glass') !== -1) {
-                    child.material = new THREE.MeshStandardMaterial({
-                        color: '#ffe2ba',
-                        emissive: '#ffb866',
-                        emissiveIntensity: 0.45,
-                        roughness: 0.15,
-                        metalness: 0.1,
-                        transparent: true,
-                        opacity: 0.55
-                    });
+                    applyMaterial(child, glassMat);
+                    child.castShadow = false;
+                    child.receiveShadow = false;
+                    return;
                 }
+
+                var isSmallTrim = meshName.indexOf('светильник') !== -1 || meshName.indexOf('bolt') !== -1;
+                child.castShadow = !isSmallTrim;
+                child.receiveShadow = true;
             });
 
             model.updateMatrixWorld(true);
             var box = new THREE.Box3().setFromObject(model);
-            var height = Math.max(box.max.y - box.min.y, 0.001);
-            // Если высота дома отличается от ROOF_Y, раскомментируй масштабирование:
-            // var scale = ROOF_Y / height;
-            // model.scale.setScalar(scale);
-            model.updateMatrixWorld(true);
-            // box.setFromObject(model);
-
             var center = box.getCenter(new THREE.Vector3());
             model.position.x -= center.x;
             model.position.z -= center.z;
-            model.position.y -= box.min.y; // низ здания строго на Y = 0
+            model.position.y -= box.min.y;
+            model.updateMatrixWorld(true);
+
+            // Минимум реальных SpotLight (2 бра = 4 конуса), остальное светит за счёт diffuserMat
+            var lampGroups = [];
+            model.traverse(function (obj) {
+                var n = (obj.name || '').toLowerCase();
+                if (n.indexOf('светильник_в_сборе') !== -1 && (obj.type === 'Object3D' || obj.type === 'Group')) {
+                    lampGroups.push(obj);
+                }
+            });
+
+            var maxLamps = 2;
+            for (var i = 0; i < Math.min(lampGroups.length, maxLamps); i++) {
+                var gBox = new THREE.Box3().setFromObject(lampGroups[i]);
+                if (gBox.isEmpty()) continue;
+                var gCenter = gBox.getCenter(new THREE.Vector3());
+
+                [-1, 1].forEach(function (dirY) {
+                    var spot = new THREE.SpotLight('#ffbe6b', 2.0, 4.0, Math.PI / 4, 0.7, 1.5);
+                    spot.position.set(gCenter.x, gCenter.y + dirY * 0.14, gCenter.z);
+                    var target = new THREE.Object3D();
+                    target.position.set(gCenter.x, gCenter.y + dirY * 2.0, gCenter.z);
+                    scene.add(target);
+                    spot.target = target;
+                    spot.castShadow = false;
+                    scene.add(spot);
+                });
+            }
 
             scene.remove(fallback);
             scene.add(model);
@@ -715,13 +903,6 @@ function loadBuildingGLB() {
 
     return fallback;
 }
-
-
-
-
-
-
-
 
 
 
